@@ -45,10 +45,6 @@ import { Fragment } from "react";
 //   those words stay plain text segments in JS code.
 // - A single reaction renders as the raw string; two or more render
 //   as <b> elements (first two only) plus a "+N" overflow count.
-// - AudioBubble seeking while the demo tone plays writes the new
-//   base into toneRef.started, but the interval closure captured its
-//   own `started` local — the next tick snaps progress back to the
-//   un-seeked position. The re-base is a no-op for a running tone.
 // - The long-message fold thresholds are strict: > 430 chars or
 //   > 7 lines; exactly 430 chars / exactly 7 lines stays unfolded.
 //
@@ -1650,7 +1646,7 @@ describe("AudioBubble demo tone", () => {
     expect(mocks.states[A_PLAYING]).toBe(false);
   });
 
-  it("seeking while the tone runs does NOT re-base the running interval (pinned oddity)", () => {
+  it("seeking while the tone runs re-bases the running interval", () => {
     const now = vi.fn(() => 1000);
     vi.stubGlobal("performance", { now });
     const { tree } = renderAudio({ demoTone: true, duration: 4 });
@@ -1662,14 +1658,14 @@ describe("AudioBubble demo tone", () => {
     };
     waveformOf(tree).props.onPointerDown(e);
     // The seek itself lands: progress displays 0.5 and
-    // toneRef.started is rewritten…
+    // toneRef.started is rewritten to 1000 - 0.5 * 4000 = -1000.
     expect(mocks.states[A_PROGRESS]).toBe(0.5);
-    // …but the interval closure captured its own `started` (1000),
-    // so the next tick snaps progress back to the un-seeked clock:
-    // (2000 - 1000) / 4000 = 0.25, not 0.75.
+    // The interval reads that re-based value from the ref, so the
+    // next tick continues from the seeked position:
+    // (2000 - -1000) / 4000 = 0.75, not the un-seeked 0.25.
     now.mockReturnValue(2000);
     intervalCalls[0].cb();
-    expect(mocks.states[A_PROGRESS]).toBe(0.25);
+    expect(mocks.states[A_PROGRESS]).toBe(0.75);
   });
 });
 

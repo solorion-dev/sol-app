@@ -674,7 +674,10 @@ function AudioBubble({ message }) {
     gain.connect(ctx.destination);
     osc.start();
     let timer = setInterval(() => {
-      let p = Math.min(1, (performance.now() - started) / (duration * 1000));
+      // Read the base from the ref, not the captured local: seeking
+      // while the tone plays re-bases toneRef.current.started.
+      let base = toneRef.current ? toneRef.current.started : started,
+        p = Math.min(1, (performance.now() - base) / (duration * 1000));
       setProgress(p);
       osc.frequency.value = 220 + Math.sin(p * 24) * 28;
       if (p >= 1) stopTone(true);
