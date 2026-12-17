@@ -33,10 +33,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 //   `error && ...` slot keeps the null), and an empty agent list
 //   leaves the list card's children undefined (the mapped array
 //   is spread as zero children).
-// - AgentSheet does `data?.agents.find(...)`: a fleetState whose
-//   data is `{}` (agents missing) throws a TypeError instead of
-//   rendering nothing. AgentsScreen guards with Array.isArray;
-//   AgentSheet does not.
+// - A missing or non-array agents list is treated as empty
+//   everywhere (AgentSheet, HandoffBanner and the desk line),
+//   matching AgentsScreen's Array.isArray guard, so a partial
+//   gateway payload renders nothing / the raw workspace id
+//   instead of throwing.
 // - AgentSheet's act() surfaces the gateway's own message only for
 //   403/409 rejections; a 500's message is swallowed in favour of
 //   the generic fallback text.
@@ -542,6 +543,12 @@ describe("HandoffBanner gating", () => {
     });
     expect(tree).toBeNull();
   });
+
+  it("renders null when a handoff arrives without an agents list", () => {
+    const desk = makeDesk({ handoff: { bot: "ws-qubit", reason: "R", status: "waiting" } });
+    expect(renderBanner({ data: { desk } }).tree).toBeNull();
+    expect(renderBanner({ data: makeData({ agents: "qubit", desk }) }).tree).toBeNull();
+  });
 });
 
 describe("HandoffBanner rendering and wiring", () => {
@@ -716,6 +723,18 @@ describe("AgentsScreen desk card", () => {
       }),
     });
     expect(deskLineOf(tree)).toBe("ws-ghost is using the desk.");
+  });
+
+  it("falls back to the raw workspace id when the holder arrives without an agents list", () => {
+    const { tree } = renderScreen({
+      fleetState: makeFleetState({
+        data: makeData({
+          agents: undefined,
+          desk: makeDesk({ holder: "ws-qubit", holder_kind: "agent" }),
+        }),
+      }),
+    });
+    expect(deskLineOf(tree)).toBe("ws-qubit is using the desk.");
   });
 
   it("says the desk is free when nobody holds it", () => {
@@ -991,8 +1010,11 @@ describe("AgentSheet gating", () => {
     expect(renderSheet({ fleetState: makeFleetState({ data: null }) }).tree).toBeNull();
   });
 
-  it("throws when data exists but agents is missing (data?.agents.find, pinned)", () => {
-    expect(() => renderSheet({ fleetState: makeFleetState({ data: {} }) })).toThrow(TypeError);
+  it("renders null when data exists but agents is missing or not an array", () => {
+    expect(renderSheet({ fleetState: makeFleetState({ data: {} }) }).tree).toBeNull();
+    expect(
+      renderSheet({ fleetState: makeFleetState({ data: makeData({ agents: "qubit" }) }) }).tree,
+    ).toBeNull();
   });
 });
 
