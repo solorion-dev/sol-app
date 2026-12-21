@@ -36,7 +36,7 @@ export function useApprovals(enabled) {
     try {
       let r = await fleet.approvals();
       if (gen.current === mine)
-        setState({ approvals: r.approvals || [], canDecide: Boolean(r.can_decide), problem: r.warden_problem || null });
+        setState({ approvals: Array.isArray(r.approvals) ? r.approvals : [], canDecide: Boolean(r.can_decide), problem: r.warden_problem || null });
     } catch {
       /* off the tailnet or not the gateway: no cards */
     }
