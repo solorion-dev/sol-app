@@ -595,6 +595,35 @@ describe("useApprovals loading and polling", () => {
     expect(mocks.states[0]).toEqual({ approvals: [], canDecide: false, problem: null });
   });
 
+  it("treats a non-array approvals payload as empty, not as state", async () => {
+    // A gateway/proxy payload whose approvals field is not a list used
+    // to pass `r.approvals || []` straight into state; ApprovalStack's
+    // .filter/.map and decide's .filter then threw on it. Every other
+    // gateway list in Sol is Array.isArray-guarded (Models, Agents,
+    // backend ids); this one now is too.
+    stubPollTimers();
+    fleetMocks.fleet.approvals.mockResolvedValue({
+      approvals: "not-a-list",
+      can_decide: true,
+      warden_problem: null,
+    });
+    const { effect } = callApprovals(true);
+    effect();
+    await flushPromises();
+    expect(mocks.states[0]).toEqual({ approvals: [], canDecide: true, problem: null });
+
+    resetHolder();
+    fleetMocks.fleet.approvals.mockResolvedValue({
+      approvals: { id: "r1" },
+      can_decide: false,
+      warden_problem: null,
+    });
+    const again = callApprovals(true);
+    again.effect();
+    await flushPromises();
+    expect(mocks.states[0].approvals).toEqual([]);
+  });
+
   it("coerces a truthy can_decide to a boolean", async () => {
     stubPollTimers();
     fleetMocks.fleet.approvals.mockResolvedValue({ approvals: [], can_decide: 1, warden_problem: undefined });
