@@ -1820,6 +1820,27 @@ describe("DmThread polling effect", () => {
     expect(timeoutCalls[0].ms).toBe(3000);
   });
 
+  it("a reply with a missing or non-array messages list loads as an empty thread, not a failed load", async () => {
+    stubTimers();
+    fleetMocks.fleet.dm
+      .mockResolvedValueOnce({ answer: null })
+      .mockResolvedValue({ messages: "not-a-list", answer: null });
+    renderDm();
+    mocks.effects[D_POLL_EFFECT].fn();
+    await flushPromises();
+    expect(mocks.states[D_MESSAGES]).toEqual([]);
+    expect(mocks.states[D_ERROR]).toBe("");
+    expect(mocks.states[D_LOADED]).toBe(true);
+    expect(mocks.refs[D_LASTID].current).toBe(0);
+    await timeoutCalls[0].cb();
+    await flushPromises();
+    expect(mocks.states[D_MESSAGES]).toEqual([]);
+    expect(mocks.states[D_ERROR]).toBe("");
+    expect(mocks.states[D_LOADED]).toBe(true);
+    expect(mocks.refs[D_LASTID].current).toBe(0);
+    expect(timeoutCalls[1].ms).toBe(3000);
+  });
+
   it("running the effect resets messages, answer, loaded and the last-seen id first", async () => {
     stubTimers();
     renderDm(

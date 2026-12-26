@@ -354,9 +354,13 @@ function DmThread({ agent, me }) {
       try {
         let r = await fleet.dm(agent.id, lastId.current);
         if (!alive) return;
-        if (r.messages.length) {
-          lastId.current = Math.max(lastId.current, r.messages[r.messages.length - 1].id);
-          append(r.messages);
+        // A reply whose messages field is missing or not a list is an empty
+        // thread, not a failed load: reading .length off it threw, and the
+        // catch below turned a healthy gateway answer into a retry loop.
+        let msgs = Array.isArray(r.messages) ? r.messages : [];
+        if (msgs.length) {
+          lastId.current = Math.max(lastId.current, msgs[msgs.length - 1].id);
+          append(msgs);
         }
         setAnswer(r.answer || null);
         if (typeof r.instant_replies === "boolean") setInstant(r.instant_replies);
