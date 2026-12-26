@@ -107,7 +107,7 @@ function activityLine(a) {
 // Who has the shared desk right now, in a sentence.
 function deskLine(desk, agents) {
   if (!desk) return "The desk isn't answering. Sol keeps retrying.";
-  let name = (id) => agents.find((a) => a.workspace === id)?.name || id;
+  let name = (id) => (Array.isArray(agents) ? agents : []).find((a) => a.workspace === id)?.name || id;
   if (desk.holder_kind === "human") return "You have the desk.";
   if (desk.holder) return `${name(desk.holder)} is using the desk.`;
   return "The desk is free. Agents work headless until they need it.";
@@ -116,7 +116,7 @@ function deskLine(desk, agents) {
 export function HandoffBanner({ data, open }) {
   let h = data?.desk?.handoff;
   if (!h || h.status === "scott_has_desk") return null;
-  let agent = data.agents.find((a) => a.workspace === h.bot);
+  let agent = (Array.isArray(data.agents) ? data.agents : []).find((a) => a.workspace === h.bot);
   if (!agent) return null;
   return createElement("button", {
     className: "handoff-banner",
@@ -354,9 +354,13 @@ function DmThread({ agent, me }) {
       try {
         let r = await fleet.dm(agent.id, lastId.current);
         if (!alive) return;
-        if (r.messages.length) {
-          lastId.current = Math.max(lastId.current, r.messages[r.messages.length - 1].id);
-          append(r.messages);
+        // A reply whose messages field is missing or not a list is an empty
+        // thread, not a failed load: reading .length off it threw, and the
+        // catch below turned a healthy gateway answer into a retry loop.
+        let msgs = Array.isArray(r.messages) ? r.messages : [];
+        if (msgs.length) {
+          lastId.current = Math.max(lastId.current, msgs[msgs.length - 1].id);
+          append(msgs);
         }
         setAnswer(r.answer || null);
         if (typeof r.instant_replies === "boolean") setInstant(r.instant_replies);
@@ -479,7 +483,7 @@ function DmThread({ agent, me }) {
 
 export function AgentSheet({ agentId, fleetState, close }) {
   let { data, me, refresh } = fleetState,
-    agent = data?.agents.find((a) => a.id === agentId),
+    agent = (Array.isArray(data?.agents) ? data.agents : []).find((a) => a.id === agentId),
     desk = data?.desk,
     [busy, setBusy] = useState(false),
     [note, setNote] = useState(""),
