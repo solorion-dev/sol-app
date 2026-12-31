@@ -141,7 +141,7 @@ function SolApp() {
   useEffect(() => {
     let h = fleetState.data?.desk?.handoff;
     if (!h || h.status === "scott_has_desk") return;
-    let who = fleetState.data.agents.find((a) => a.workspace === h.bot);
+    let who = (Array.isArray(fleetState.data.agents) ? fleetState.data.agents : []).find((a) => a.workspace === h.bot);
     notify(`${who ? who.name : h.bot} needs you at the desk`);
   }, [handoffId]); // once per handoff, not on every poll
   let chatRef = useRef(null),
